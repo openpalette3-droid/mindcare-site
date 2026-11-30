@@ -95,3 +95,16 @@ header.top .logo{font-size:30px}
 @media (max-width:560px){header.top{flex-direction:column;gap:10px}.actions{position:static;transform:none}}
 
 #proofField{display:none;gap:6px}input[type=file]{padding:10px;background:var(--surface)}
+
+.calbox{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;max-width:640px}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cd{text-align:center;font-size:13px;color:var(--muted);padding:4px 0}
+.cday{border:1px solid transparent;background:var(--bg);border-radius:12px;padding:6px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font:500 15px "DM Sans",sans-serif;color:var(--ink)}
+.cday.sel{border-color:var(--accent);background:var(--sage)}
+.dots{display:flex;gap:3px;min-height:7px}.dots i{width:7px;height:7px;border-radius:50%;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:12px 0}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.ev{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.ev .dot{width:10px;height:10px;border-radius:50%;flex:none}.ev b{display:block}.ev small{color:var(--muted)}.ev input[type=checkbox]{width:auto}
+.dayt{margin:18px 0 4px;font:600 18px "Newsreader",serif;color:var(--head)}
+.calbox form{max-width:none;margin-top:12px}
+#gForm{margin-top:14px}

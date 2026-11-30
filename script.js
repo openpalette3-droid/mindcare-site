@@ -132,7 +132,7 @@ function openBooking(mode, u) {
     $("mgo").disabled = true; $("mmsg").textContent = "Booking…";
     const r = await api("/api/bookings", { method: "POST", body: JSON.stringify(body) });
     if (!r.ok) { $("mgo").disabled = false; $("mmsg").textContent = r.j.error || "Could not book. Try again."; return }
-    wrap.querySelector(".modal").innerHTML = '<h2>You’re booked</h2><p class="lead">' + fmtWhen(body.startsAt) + ' with <b>' + esc(t.name) + '</b>.</p><p>' + esc(t.name) + ' has been emailed the details with a calendar file, so they can set reminders. ' + (first ? "" : "You chose to pay by " + esc(PAYS.find(p => p[0] === body.payment)[1]) + ". Payment is taken before or at your session. ") + 'You can see this booking under My appointments.</p><p style="margin-top:18px"><button class="btn" id="mdone" type="button">Done</button></p>';
+    wrap.querySelector(".modal").innerHTML = '<h2>You’re booked</h2><p class="lead">' + fmtWhen(body.startsAt) + ' with <b>' + esc(t.name) + '</b>.</p><p>' + esc(t.name) + ' has been emailed the details with a calendar file, so they can set reminders. ' + (first ? "" : "You chose to pay by " + esc(PAYS.find(p => p[0] === body.payment)[1]) + ". Our team will contact you to arrange payment. ") + 'You can see this booking under My appointments.</p><p style="margin-top:18px"><button class="btn" id="mdone" type="button">Done</button></p>';
     $("mdone").onclick = () => location.reload();
   };
 }
@@ -141,19 +141,21 @@ function openBooking(mode, u) {
 function renderAcct(u) {
   const i = u.intake, a = (i && i.answers) || {}, t = i && i.therapist, hasFirst = (u.bookings || []).some(b => b.kind === "first");
   let h = '<p class="lead">Hello, <b>' + esc(u.display_name) + '</b>.</p>';
-  if (!i) h += '<div class="card s" style="margin-top:20px"><h3>Let’s find your match</h3><p>Answer a few private questions so we can match you with the right therapist or doctor.</p><p style="margin-top:14px"><a class="btn" href="index.html#start">Start</a></p></div>';
+  if (!i && u.asTherapist) h += '<p class="lead">You are signed in as a <b>' + ROLE[u.asTherapist.role].toLowerCase() + '</b>.</p>';
+  else if (!i) h += '<div class="card s" style="margin-top:20px"><h3>Let’s find your match</h3><p>Answer a few private questions so we can match you with the right therapist or doctor.</p><p style="margin-top:14px"><a class="btn" href="index.html#start">Start</a></p></div>';
   else {
     if (i.urgent) h += URGENT(true).replace("Thank you for telling us", "We are thinking of you");
     if (t) h += '<div class="card k" style="margin-top:20px"><h3>You are matched with ' + esc(t.name) + '</h3><p>' + ROLE[t.role] + ' · ' + esc(dd(a.format)) + ' sessions in ' + esc(a.language === "any" ? "Kinyarwanda or English" : dd(a.language)) + '</p>' + (i.prefs_met ? "" : '<p class="small">We could not match every preference yet. You can ask our team for a change.</p>') +
       '<div class="row2" style="margin-top:16px">' + (hasFirst ? "" : '<button class="btn" id="bFirst" type="button">Continue to your free first chat</button>') + '<button class="btn' + (hasFirst ? "" : " ghost") + '" id="bBook" type="button">Book ' + esc(t.name) + '</button></div></div>';
     else h += '<div class="card k" style="margin-top:20px"><h3>We are finding your match</h3><p>Our clinical team is choosing the right therapist or doctor for you and will confirm soon.</p></div>';
   }
-  if (["student", "mutuelle", "hospital", "other"].includes(u.category)) {
+  if (!u.asTherapist && ["student", "mutuelle", "hospital", "other"].includes(u.category)) {
     const ps = u.proof_status, ap = PRICES.find(x => x[0] === u.approved_price), st = { approved: "Approved. Your price: " + (ap ? ap[1] + " · " + money(ap[2]) : "discounted") + ".", pending: "We are checking it. This usually takes a short while.", rejected: "We could not accept it. Please upload a clearer photo.", none: "Upload a photo so we can unlock your discounted prices." }[ps] || "";
     h += '<div class="card l" style="margin-top:16px"><h3>' + (u.category === "student" ? "Student card" : u.category === "other" ? "Proof for the workplace price (optional)" : "Insurance card" + (u.category === "hospital" ? " (for Mutuelle prices)" : "")) + '</h3><p>' + st + (u.category === "other" && ps !== "approved" ? " Use your company insurance card, an employer letter or a work ID. If your company is a MindCare partner, we will confirm it." : "") + '</p>' + (ps === "approved" || ps === "pending" ? "" : '<p style="margin-top:12px"><input id="proofIn" type="file" accept="image/*,application/pdf"></p><p style="margin-top:10px"><button class="btn sm" id="proofGo" type="button">Upload</button></p>') + '<div id="pmsg" class="small"></div></div>';
   }
   const bk = u.bookings || [];
   h += '<h3 style="margin-top:28px">My appointments</h3>' + (bk.length ? '<ul class="mlist">' + bk.map(b => '<li><b>' + fmtWhen(b.starts_at) + '</b> with ' + esc(b.tname) + ' · ' + esc(b.price_label) + '</li>').join("") + '</ul>' : '<p class="lead">No appointments yet.</p>');
+  h += '<div id="groupsBox"></div><h3 style="margin-top:28px">My calendar</h3><div id="cal"></div>';
   h += '<p style="margin-top:26px"><a class="btn ghost sm" href="index.html#start">Answer the questions again</a> <a class="btn ghost sm" href="resources.html">Read about mental health</a> <button class="btn ghost sm" type="button" onclick="logout()">Log out</button>' + (u.isClinical ? ' <a class="btn sm" href="clinic.html">Clinical team page</a>' : '') + '</p>';
   return h;
 }
@@ -168,6 +170,7 @@ if ($("acct")) (async () => {
     $("acct").innerHTML = renderAcct(u);
     if ($("bFirst")) $("bFirst").onclick = () => openBooking("first", u);
     if ($("bBook")) $("bBook").onclick = () => openBooking("session", u);
+    mountGroups(u); mountCalendar($("cal"));
     if ($("proofGo")) $("proofGo").onclick = async () => {
       const f = $("proofIn").files[0]; if (!f) { $("pmsg").textContent = "Choose a file first."; return }
       try { const p = await readProof(f), r = await api("/api/proof", { method: "POST", body: JSON.stringify({ proof: p }) }); if (r.ok) location.reload(); else $("pmsg").textContent = r.j.error || "Could not upload." } catch (x) { $("pmsg").textContent = x.message }
@@ -224,3 +227,84 @@ if ($("clinic")) {
     $("tmsg").textContent = r.ok ? "Added." : (r.j.error || "Could not add (error " + r.status + "). The back end may not be updated yet."); if (r.ok) { f.reset(); loadClinic() }
   });
 }
+
+// ---------- group sessions ----------
+async function mountGroups(u) {
+  const box = $("groupsBox"); if (!box) return;
+  const r = await api("/api/groups"), gs = r.ok ? r.j : [];
+  const row = g => '<div class="cl"><b>' + esc(g.title) + '</b><br><small>Hosted by ' + esc(g.tname) + ' · ' + fmtWhen(g.starts_at) + ' · ' + g.spots + ' of ' + g.capacity + ' spots left</small>';
+  let h = '<h3 style="margin-top:28px">Group sessions</h3>';
+  if (u.asTherapist) {
+    const mine = gs.filter(g => g.mine);
+    h += '<p class="lead">Host a group of up to 5 people. Clients can join from their account and pay 15,000 RWF each.</p>' + (mine.length ? mine.map(g => row(g) + '</div>').join("") : "") +
+      '<form id="gForm"><label>Title<input name="title" maxlength="120" placeholder="For example: Managing exam stress" required></label><div class="row2"><input type="date" name="date" required><select name="hour">' + [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(x => '<option value="' + x + '">' + p2(x) + ':00</option>').join("") + '</select></div><button class="btn sm" type="submit">Create group session</button><div id="gmsg" class="small"></div></form>';
+  } else {
+    h += gs.length ? '<p class="lead">Small groups of up to 5 people, led by a therapist. 15,000 RWF per person.</p>' + gs.map(g => row(g) + '<div class="row2">' + (g.joined ? '<span class="badge a">You are in</span>' : g.spots > 0 ? '<button class="btn sm" data-g="' + g.id + '" type="button">Join this group</button>' : '<span class="badge p">Full</span>') + '</div></div>').join("") : '<p class="lead">No group sessions are open right now. Please check again soon.</p>';
+  }
+  box.innerHTML = h;
+  box.onclick = e => { const b = e.target.closest("button[data-g]"); if (b) openGroup(gs.find(g => String(g.id) === b.dataset.g)) };
+  const f = $("gForm");
+  if (f) f.onsubmit = async e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(f));
+    const r2 = await api("/api/groups", { method: "POST", body: JSON.stringify({ title: d.title, startsAt: d.date + "T" + p2(d.hour) + ":00:00+02:00" }) });
+    if (r2.ok) location.reload(); else $("gmsg").textContent = r2.j.error || "Could not create the group.";
+  };
+}
+function openGroup(g) {
+  const w = document.createElement("div"); w.className = "mback";
+  w.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><button class="x" id="gx" type="button" aria-label="Close">×</button><h2>Join: ' + esc(g.title) + '</h2><p class="lead">' + fmtWhen(g.starts_at) + ' with ' + esc(g.tname) + '. Group sessions cost 15,000 RWF per person, for up to 5 people.</p><h3>How will you pay?</h3><div>' + PAYS.map((p, i) => '<label class="opt"><input type="radio" name="gpay" value="' + p[0] + '"' + (i == 0 ? " checked" : "") + '> ' + p[1] + '</label>').join("") + '</div><p style="margin-top:20px"><button class="btn" id="ggo" type="button">Join this group</button></p><div id="gmsg2" role="status" aria-live="polite" style="min-height:24px;font-weight:500;color:var(--accent)"></div></div>';
+  document.body.appendChild(w); $("gx").onclick = () => w.remove();
+  $("ggo").onclick = async () => {
+    $("ggo").disabled = true; $("gmsg2").textContent = "Joining…";
+    const r = await api("/api/groups/" + g.id + "/join", { method: "POST", body: JSON.stringify({ payment: document.querySelector('input[name="gpay"]:checked').value }) });
+    if (!r.ok) { $("ggo").disabled = false; $("gmsg2").textContent = r.j.error || "Could not join."; return }
+    w.querySelector(".modal").innerHTML = '<h2>You’re in</h2><p class="lead">' + fmtWhen(g.starts_at) + ' with ' + esc(g.tname) + '.</p><p>' + esc(g.tname) + ' has been told, and you will find the session in your calendar. Our team will contact you to arrange payment.</p><p style="margin-top:18px"><button class="btn" id="gdone" type="button">Done</button></p>';
+    $("gdone").onclick = () => location.reload();
+  };
+}
+
+// ---------- calendar (patients and therapists) ----------
+const KIND = { appointment: ["Appointment", "#3F7F7B"], group: ["Group session", "#8B7FC7"], reading: ["Reading", "#5B8FC7"], campaign: ["Campaign", "#C99B4E"], checkin: ["Check-in", "#6FAF8F"], other: ["Other", "#8A9BA3"] };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const kd = iso => { const d = new Date(new Date(iso).getTime() + 7200000); return d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate()) };
+const kt = iso => { const d = new Date(new Date(iso).getTime() + 7200000); return p2(d.getUTCHours()) + ":" + p2(d.getUTCMinutes()) };
+function mountCalendar(el) {
+  if (!el) return;
+  const K = new Date(Date.now() + 7200000); let y = K.getUTCFullYear(), m = K.getUTCMonth(), items = [], sel = y + "-" + p2(m + 1) + "-" + p2(K.getUTCDate());
+  const load = async () => { const r = await api("/api/calendar"); items = r.ok ? r.j : []; draw() };
+  function draw() {
+    const first = new Date(Date.UTC(y, m, 1)), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), lead = (first.getUTCDay() + 6) % 7, pre = y + "-" + p2(m + 1) + "-", by = {};
+    items.forEach(e => { const k = kd(e.starts_at); (by[k] = by[k] || []).push(e) });
+    const month = items.filter(e => kd(e.starts_at).startsWith(pre)), now = Date.now();
+    const done = month.filter(e => e.done || (!e.own && new Date(e.starts_at).getTime() < now)).length;
+    let g = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => '<div class="cd">' + d + '</div>').join("");
+    for (let i = 0; i < lead; i++) g += "<div></div>";
+    for (let d = 1; d <= dim; d++) { const k = pre + p2(d), ev = by[k] || []; g += '<button type="button" class="cday' + (k === sel ? " sel" : "") + '" data-k="' + k + '"><span>' + d + '</span><span class="dots">' + ev.slice(0, 4).map(e => '<i style="background:' + (KIND[e.type] || KIND.other)[1] + '"></i>').join("") + '</span></button>' }
+    const list = (by[sel] || []).slice().sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    const sd = new Date(sel + "T00:00:00Z"), title = DN[sd.getUTCDay()] + " " + sd.getUTCDate() + " " + MN[sd.getUTCMonth()];
+    const legend = Object.keys(KIND).map(k => '<span><i style="background:' + KIND[k][1] + '"></i>' + KIND[k][0] + '</span>').join("");
+    const day = list.length ? list.map(e => '<div class="ev"><span class="dot" style="background:' + (KIND[e.type] || KIND.other)[1] + '"></span><div style="flex:1"><b>' + esc(e.title) + '</b><small>' + kt(e.starts_at) + ' · ' + (KIND[e.type] || KIND.other)[0] + '</small></div>' + (e.own ? '<label class="small"><input type="checkbox" data-done="' + e.id + '"' + (e.done ? " checked" : "") + '> Done</label> <button type="button" class="btn ghost sm" data-del="' + e.id + '">Remove</button>' : "") + '</div>').join("") : '<p class="small">Nothing planned for this day.</p>';
+    el.innerHTML = '<div class="calbox"><div class="calhead"><button type="button" class="btn ghost sm" id="cprev" aria-label="Previous month">‹</button><b>' + MONTHS[m] + " " + y + '</b><button type="button" class="btn ghost sm" id="cnext" aria-label="Next month">›</button></div><div class="calgrid">' + g + '</div><div class="legend">' + legend + '</div><p class="small">This month: <b>' + done + " of " + month.length + '</b> completed</p><div class="bar"><i style="width:' + (month.length ? Math.round(done / month.length * 100) : 0) + '%"></i></div><h4 class="dayt">' + title + '</h4>' + day +
+      '<form id="evForm"><h4 class="dayt">Add to my plan</h4><select name="kind"><option value="reading">Reading resource</option><option value="campaign">Campaign or event</option><option value="checkin">Daily check-in</option><option value="other">Other</option></select><input name="title" placeholder="For example: Read about managing stress" maxlength="120" required><div class="row2"><input type="date" name="date" value="' + sel + '" required><input type="time" name="time" value="09:00"></div><button class="btn sm" type="submit">Add</button><div id="evmsg" class="small"></div></form></div>';
+  }
+  el.addEventListener("click", async e => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.k) { sel = t.dataset.k; draw(); return }
+    if (t.id === "cprev") { m--; if (m < 0) { m = 11; y-- } draw(); return }
+    if (t.id === "cnext") { m++; if (m > 11) { m = 0; y++ } draw(); return }
+    if (t.dataset.del) { await api("/api/events/" + t.dataset.del, { method: "DELETE" }); load() }
+  });
+  el.addEventListener("change", async e => { const c = e.target.closest("input[data-done]"); if (!c) return; await api("/api/events/" + c.dataset.done, { method: "POST", body: JSON.stringify({ done: c.checked }) }); load() });
+  el.addEventListener("submit", async e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    const r = await api("/api/events", { method: "POST", body: JSON.stringify({ kind: d.kind, title: d.title, startsAt: d.date + "T" + (d.time || "09:00") + ":00+02:00" }) });
+    if (r.ok) { sel = d.date; load() } else $("evmsg").textContent = r.j.error || "Could not add.";
+  });
+  load();
+}
+
+// ---------- pictures: uses your photos (mh1 to mh6) when they exist ----------
+document.querySelectorAll("img[data-pic]").forEach(img => {
+  const base = "images/" + img.dataset.pic, ex = ["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG"];
+  (function t(i) { if (i >= ex.length) return; const p = new Image(); p.onload = () => { img.src = p.src }; p.onerror = () => t(i + 1); p.src = base + "." + ex[i] })(0);
+});
