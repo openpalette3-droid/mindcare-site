@@ -108,3 +108,16 @@ header.top .logo{font-size:30px}
 .dayt{margin:18px 0 4px;font:600 18px "Newsreader",serif;color:var(--head)}
 .calbox form{max-width:none;margin-top:12px}
 #gForm{margin-top:14px}
+
+.picbox{position:relative}.picbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+
+.chatbox{height:min(460px,60vh);overflow:auto;border:1px solid var(--line);border-radius:18px;padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:10px;max-width:680px}
+.bub{max-width:82%;padding:10px 14px;border-radius:16px;font-size:16px;line-height:1.5;word-break:break-word}
+.bub small{display:block;font-size:12px;opacity:.7;margin-top:4px}
+.bub.me{align-self:flex-end;background:var(--accent);color:#fff}
+.bub.them{align-self:flex-start;background:var(--sage)}
+.bub.sys{align-self:center;background:var(--lilac);color:var(--muted);text-align:center;font-size:14px;max-width:92%}
+.cform{display:flex;gap:8px;margin-top:10px;max-width:680px}
+.cform textarea{flex:1;font:inherit;padding:12px;border:1px solid var(--line);border-radius:14px;resize:vertical;min-height:48px;background:var(--surface);color:var(--ink)}
+.tcl{display:block;width:100%;max-width:680px;text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
+.tcl.cur{border-color:var(--accent);background:var(--sage)}

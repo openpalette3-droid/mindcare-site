@@ -141,12 +141,12 @@ function openBooking(mode, u) {
 function renderAcct(u) {
   const i = u.intake, a = (i && i.answers) || {}, t = i && i.therapist, hasFirst = (u.bookings || []).some(b => b.kind === "first");
   let h = '<p class="lead">Hello, <b>' + esc(u.display_name) + '</b>.</p>';
-  if (!i && u.asTherapist) h += '<p class="lead">You are signed in as a <b>' + ROLE[u.asTherapist.role].toLowerCase() + '</b>.</p>';
+  if (!i && u.asTherapist) h += '<p class="lead">You are signed in as a <b>' + ROLE[u.asTherapist.role].toLowerCase() + '</b>.</p><p><a class="btn" href="therapist.html">Open your inbox</a></p>';
   else if (!i) h += '<div class="card s" style="margin-top:20px"><h3>Let’s find your match</h3><p>Answer a few private questions so we can match you with the right therapist or doctor.</p><p style="margin-top:14px"><a class="btn" href="index.html#start">Start</a></p></div>';
   else {
     if (i.urgent) h += URGENT(true).replace("Thank you for telling us", "We are thinking of you");
     if (t) h += '<div class="card k" style="margin-top:20px"><h3>You are matched with ' + esc(t.name) + '</h3><p>' + ROLE[t.role] + ' · ' + esc(dd(a.format)) + ' sessions in ' + esc(a.language === "any" ? "Kinyarwanda or English" : dd(a.language)) + '</p>' + (i.prefs_met ? "" : '<p class="small">We could not match every preference yet. You can ask our team for a change.</p>') +
-      '<div class="row2" style="margin-top:16px">' + (hasFirst ? "" : '<button class="btn" id="bFirst" type="button">Continue to your free first chat</button>') + '<button class="btn' + (hasFirst ? "" : " ghost") + '" id="bBook" type="button">Book ' + esc(t.name) + '</button></div></div>';
+      '<div class="row2" style="margin-top:16px">' + '<a class="btn" href="chat.html">Open your free first chat</a><button class="btn ghost" id="bBook" type="button">Book ' + esc(t.name) + '</button></div></div>';
     else h += '<div class="card k" style="margin-top:20px"><h3>We are finding your match</h3><p>Our clinical team is choosing the right therapist or doctor for you and will confirm soon.</p></div>';
   }
   if (!u.asTherapist && ["student", "mutuelle", "hospital", "other"].includes(u.category)) {
@@ -301,6 +301,52 @@ function mountCalendar(el) {
     if (r.ok) { sel = d.date; load() } else $("evmsg").textContent = r.j.error || "Could not add.";
   });
   load();
+}
+
+// ---------- live chat ----------
+const fmtT = iso => { const d = new Date(new Date(iso).getTime() + 7200000); return DN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MN[d.getUTCMonth()] + ", " + p2(d.getUTCHours()) + ":" + p2(d.getUTCMinutes()) };
+const bubble = (m, mine) => '<div class="bub ' + (m.sender === "system" ? "sys" : m.sender === mine ? "me" : "them") + '"><div>' + esc(m.body).replace(/\n/g, "<br>") + '</div><small>' + fmtT(m.created_at) + '</small></div>';
+function liveChat(o) {
+  let last = "";
+  async function load() {
+    if (document.hidden && last) return;
+    const r = await api(o.path);
+    if (r.status === 401) { location.href = "login.html"; return }
+    if (!r.ok) { o.status.textContent = r.j.error || "Could not load the chat."; return }
+    if (o.onInfo) o.onInfo(r.j);
+    const sig = r.j.messages.map(m => m.id).join(",");
+    if (sig !== last) { last = sig; o.box.innerHTML = r.j.messages.length ? r.j.messages.map(m => bubble(m, o.mine)).join("") : '<p class="small">No messages yet. Say hello below.</p>'; o.box.scrollTop = o.box.scrollHeight }
+  }
+  o.form.addEventListener("submit", async e => {
+    e.preventDefault(); const body = o.input.value.trim(); if (!body) return;
+    const r = await api(o.path, { method: "POST", body: JSON.stringify({ body }) });
+    if (r.ok) { o.input.value = ""; o.status.textContent = ""; last = ""; load() } else o.status.textContent = r.j.error || "Could not send.";
+  });
+  o.input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); o.form.requestSubmit() } });
+  load(); const timer = setInterval(load, 8000);
+  return () => clearInterval(timer);
+}
+if ($("cmsgs")) {
+  if (!tok()) location.href = "login.html";
+  else liveChat({ box: $("cmsgs"), form: $("cform"), input: $("cinput"), status: $("cstat"), path: "/api/chat", mine: "client",
+    onInfo: j => { if (j.therapist) $("ctitle").textContent = "Chat with " + j.therapist.name; $("cleft").textContent = j.left === null ? "You can message your therapist any time." : j.left + " free messages left in your first chat." } });
+}
+if ($("tlist")) {
+  let stop = null, cur = null;
+  const loadList = async () => {
+    if (!tok()) { location.href = "login.html"; return }
+    const r = await api("/api/therapist/clients");
+    if (r.status === 401) { location.href = "login.html"; return }
+    if (r.status === 403) { $("tlist").innerHTML = '<p class="lead">This page is only for therapists.</p>'; return }
+    if (!r.ok) { $("tlist").innerHTML = '<p class="lead">Something went wrong. Please try again in a minute.</p>'; return }
+    $("tlist").innerHTML = r.j.length ? r.j.map(c => '<button type="button" class="cl tcl' + (c.user_id === cur ? " cur" : "") + '" data-c="' + c.user_id + '"><b>' + esc(c.display_name) + '</b>' + (c.urgent ? ' <span class="badge u">Urgent</span>' : "") + (Number(c.unread) ? ' <span class="badge p">' + c.unread + ' new</span>' : "") + '<br><small>' + esc((c.last_body || "No messages yet").slice(0, 80)) + '</small></button>').join("") : '<p class="lead">No clients are matched with you yet.</p>';
+  };
+  $("tlist").addEventListener("click", e => {
+    const b = e.target.closest("button[data-c]"); if (!b) return; cur = Number(b.dataset.c); if (stop) stop();
+    $("tthread").innerHTML = '<h3 class="dayt">' + esc(b.querySelector("b").textContent) + '</h3><div class="chatbox" id="tmsgs"></div><form class="cform" id="tform"><textarea id="tinput" rows="2" maxlength="2000" placeholder="Write a reply…" required></textarea><button class="btn" type="submit">Send</button></form><div id="tstat" class="small" role="status"></div>';
+    stop = liveChat({ box: $("tmsgs"), form: $("tform"), input: $("tinput"), status: $("tstat"), path: "/api/therapist/chat/" + cur, mine: "therapist", onInfo: loadList });
+  });
+  loadList(); setInterval(() => { if (!document.hidden) loadList() }, 15000);
 }
 
 // ---------- pictures ----------
