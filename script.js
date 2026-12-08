@@ -201,7 +201,7 @@ async function loadClinic() {
   try {
     await loadTher(); const r = await api("/api/clinical/intakes");
     if (r.status === 401) { try { localStorage.removeItem("mc_token") } catch (x) {} location.href = "login.html"; return }
-    if (r.status === 403) { $("clinic").innerHTML = '<p class="lead">This page is only for the MindCare clinical team.</p>'; if ($("clinPanel")) $("clinPanel").remove(); return }
+    if (r.status === 403) { $("clinic").innerHTML = '<p class="lead">This page is only for the MindCare clinical team.</p>'; if ($("clinPanel")) $("clinPanel").innerHTML = '<p class="lead">This page is only for the MindCare clinical team.</p>'; return }
     if (!r.ok) { $("clinic").innerHTML = '<p class="lead">Something went wrong. Please try again in a minute.</p>'; return }
     $("clinic").innerHTML = r.j.length ? r.j.map(card).join("") : '<p class="lead">No requests yet.</p>';
   } catch (x) { $("clinic").innerHTML = '<p class="lead">Can’t reach the server. Wait a minute and refresh.</p>' }
@@ -307,9 +307,9 @@ function mountCalendar(el) {
 const fmtT = iso => { const d = new Date(new Date(iso).getTime() + 7200000); return DN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MN[d.getUTCMonth()] + ", " + p2(d.getUTCHours()) + ":" + p2(d.getUTCMinutes()) };
 const bubble = (m, mine) => '<div class="bub ' + (m.sender === "system" ? "sys" : m.sender === mine ? "me" : "them") + '"><div>' + esc(m.body).replace(/\n/g, "<br>") + '</div><small>' + fmtT(m.created_at) + '</small></div>';
 function liveChat(o) {
-  let last = "";
+  let last = null;
   async function load() {
-    if (document.hidden && last) return;
+    if (document.hidden && last !== null) return;
     const r = await api(o.path);
     if (r.status === 401) { location.href = "login.html"; return }
     if (!r.ok) { o.status.textContent = r.j.error || "Could not load the chat."; return }
@@ -320,7 +320,7 @@ function liveChat(o) {
   o.form.addEventListener("submit", async e => {
     e.preventDefault(); const body = o.input.value.trim(); if (!body) return;
     const r = await api(o.path, { method: "POST", body: JSON.stringify({ body }) });
-    if (r.ok) { o.input.value = ""; o.status.textContent = ""; last = ""; load() } else o.status.textContent = r.j.error || "Could not send.";
+    if (r.ok) { o.input.value = ""; o.status.textContent = ""; last = null; load() } else o.status.textContent = r.j.error || "Could not send.";
   });
   o.input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); o.form.requestSubmit() } });
   load(); const timer = setInterval(load, 8000);
@@ -347,6 +347,63 @@ if ($("tlist")) {
     stop = liveChat({ box: $("tmsgs"), form: $("tform"), input: $("tinput"), status: $("tstat"), path: "/api/therapist/chat/" + cur, mine: "therapist", onInfo: loadList });
   });
   loadList(); setInterval(() => { if (!document.hidden) loadList() }, 15000);
+}
+
+// ---------- forgot and reset password ----------
+if ($("forgotForm")) $("forgotForm").addEventListener("submit", async e => {
+  e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); $("fmsg").textContent = "Sending…";
+  const r = await api("/api/forgot", { method: "POST", body: JSON.stringify(d) });
+  $("fmsg").textContent = r.ok ? (r.j.message || "Done.") : (r.j.error || "Something went wrong. Please try again.");
+});
+if ($("resetForm")) {
+  const tk = new URLSearchParams(location.search).get("token");
+  if (!tk) $("rmsg").textContent = "This link is not complete. Please ask for a new one on the Forgot password page.";
+  $("resetForm").addEventListener("submit", async e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    if (d.password !== d.password2) { $("rmsg").textContent = "The two passwords do not match."; return }
+    const r = await api("/api/reset", { method: "POST", body: JSON.stringify({ token: tk, password: d.password }) });
+    if (r.ok) { $("rmsg").textContent = "Password changed. Taking you to log in…"; setTimeout(() => { location.href = "login.html" }, 1500) }
+    else $("rmsg").textContent = r.j.error || "Could not change the password.";
+  });
+}
+
+// ---------- clinical team: tabs, bookings, chats, password help ----------
+if ($("ctabs")) {
+  const hrs = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
+  async function loadBook() {
+    const r = await api("/api/clinical/bookings");
+    if (!r.ok) { $("bookList").innerHTML = '<p class="lead">Could not load bookings.</p>'; return }
+    const st = { confirmed: "Booked", completed: "Done", no_show: "No-show" };
+    $("bookList").innerHTML = (r.j.bookings.length ? r.j.bookings.map(b => {
+      const pl = PAYS.find(p => p[0] === b.payment);
+      return '<div class="cl"><b>' + fmtWhen(b.starts_at) + '</b> · ' + esc(b.client) + ' with ' + esc(b.tname) + '<br><small>' + esc(b.price_label) + (b.price_rwf ? " · " + money(b.price_rwf) : "") + (b.payment ? " · pays by " + esc(pl ? pl[1] : b.payment) : "") + " · " + esc(b.contact) + '</small><div class="row2"><span class="badge ' + (b.status === "no_show" ? "u" : b.status === "completed" ? "a" : "p") + '">' + (st[b.status] || esc(b.status)) + '</span><button class="btn ghost sm" data-bid="' + b.id + '" data-st="completed">Mark done</button><button class="btn ghost sm" data-bid="' + b.id + '" data-st="no_show">No-show</button><button class="btn ghost sm" data-bid="' + b.id + '" data-st="cancelled">Cancel</button></div></div>';
+    }).join("") : '<p class="lead">No bookings yet.</p>') + '<h3 class="dayt">Group sessions</h3>' + (r.j.groups.length ? r.j.groups.map(g => '<div class="cl"><b>' + esc(g.title) + '</b><br><small>' + fmtWhen(g.starts_at) + " · " + esc(g.tname) + " · " + g.n + ' of 5 joined</small></div>').join("") : '<p class="lead">No group sessions yet.</p>');
+  }
+  async function loadChats() {
+    const r = await api("/api/clinical/chats");
+    if (!r.ok) { $("chatList").innerHTML = '<p class="lead">Could not load chats.</p>'; return }
+    $("chatList").innerHTML = r.j.length ? r.j.map(c => {
+      const wait = c.last_client && (!c.last_therapist || new Date(c.last_client) > new Date(c.last_therapist)), h = wait ? hrs(c.last_client) : 0;
+      return '<div class="cl' + (wait && h >= 24 ? " urg" : "") + '"><b>' + esc(c.client) + '</b> with ' + esc(c.tname) + '<br><small>' + c.total + " messages · last activity " + fmtWhen(c.last_at) + '</small><div class="row2">' + (wait ? '<span class="badge ' + (h >= 24 ? "u" : "p") + '">Waiting for a reply · ' + (h < 1 ? "under 1 hour" : h + " h") + '</span>' : '<span class="badge a">Replied</span>') + '</div></div>';
+    }).join("") : '<p class="lead">No chats yet.</p>';
+  }
+  const show = t => {
+    document.querySelectorAll(".tabpanel").forEach(p => { p.hidden = p.id !== "tab-" + t });
+    document.querySelectorAll("#ctabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+    if (t === "book") loadBook(); if (t === "chat") loadChats();
+  };
+  $("ctabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab) });
+  $("bookList").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-bid]"); if (!b) return; b.disabled = true;
+    await api("/api/clinical/bookings/" + b.dataset.bid, { method: "POST", body: JSON.stringify({ status: b.dataset.st }) }); loadBook();
+  });
+  $("rstForm").addEventListener("submit", async e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); $("rstOut").textContent = "Working…";
+    const r = await api("/api/clinical/reset-link", { method: "POST", body: JSON.stringify(d) });
+    $("rstOut").innerHTML = r.ok ? 'One-time link for <b>' + esc(r.j.name) + '</b>. Send it privately. It works once, for one hour:<br><input readonly value="' + esc(r.j.link) + '" onclick="this.select()">' : esc(r.j.error || "Could not make a link.");
+  });
+  (async () => { const r = await api("/api/me"); if (r.ok && $("clinMe")) $("clinMe").innerHTML = (r.j.asTherapist ? '<a class="btn sm" href="therapist.html">Open my therapist inbox</a>' : "") + '<a class="btn ghost sm" href="account.html">My account and calendar</a>' })();
+  show("req");
 }
 
 // ---------- pictures ----------

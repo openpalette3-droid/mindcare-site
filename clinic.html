@@ -6,16 +6,23 @@
 <div class="note">Need urgent help? Call the MindCare toll-free line, or go to your nearest hospital. This website is not for emergencies.</div>
 <div class="wrap"><header class="top"><a class="logo" href="index.html">Mind<span>Care</span></a><div class="actions"><a href="login.html" id="navAuth">Log in</a><a class="btn sm" href="index.html#start" id="navStart">Get started</a></div></header>
 <main>
-<div class="phero"><div><h1>Clinical team</h1><p>Manage therapists and review new requests.</p></div><div class="picbox"><img src="images/clinic.svg" data-pic="mh2" alt="A nurse talking with a patient"></div></div><section id="clinPanel"><h2>Therapists and doctors</h2><p class="lead">Clients are matched to these people automatically. Each person must also create a MindCare account with the same email so they can log in.</p>
+<div class="phero"><div><h1>Clinical team</h1><p>New requests, bookings, chats and your team, in one place.</p></div><div class="picbox"><img src="images/clinic.svg" data-pic="mh7" alt="A nurse talking with a patient"></div></div><div id="clinMe" class="row2" style="margin:8px 0 18px"></div>
+<div id="clinPanel">
+<div class="ctabs" id="ctabs" role="tablist" aria-label="Clinical team sections"><button type="button" data-tab="req" aria-selected="true">New requests</button><button type="button" data-tab="book" aria-selected="false">Bookings</button><button type="button" data-tab="chat" aria-selected="false">Chats</button><button type="button" data-tab="team" aria-selected="false">Team</button></div>
+<div class="tabpanel" id="tab-req"><p class="lead">Urgent cases first. Please check every day and contact urgent clients the same day.</p><p><button class="btn ghost sm" id="refresh" type="button">Refresh</button></p><div id="clinic"><p class="lead">Loading…</p></div></div>
+<div class="tabpanel" id="tab-book" hidden><p class="lead">Every session, with a button to mark it done, a no-show or cancelled.</p><div id="bookList"><p class="lead">Loading…</p></div></div>
+<div class="tabpanel" id="tab-chat" hidden><p class="lead">Who is talking to whom, and who is waiting for a reply. Message content is private and is not shown here.</p><div id="chatList"><p class="lead">Loading…</p></div></div>
+<div class="tabpanel" id="tab-team" hidden><h2>Therapists and doctors</h2><p class="lead">Clients are matched to these people automatically. Each person must also create a MindCare account with the same email so they can log in.</p>
 <div id="ther"></div>
 <form id="therForm"><h3>Add a therapist or doctor</h3><label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label>
 <label>Role<select name="role"><option value="therapist">Therapist</option><option value="psychologist">Psychologist</option><option value="doctor">Doctor</option></select></label>
 <label>Gender<select name="gender"><option value="f">Woman</option><option value="m">Man</option></select></label>
 <label>Languages</label><div class="opts"><label class="opt"><input type="checkbox" class="lg" value="rw"> Kinyarwanda</label><label class="opt"><input type="checkbox" class="lg" value="en"> English</label></div>
 <label>Specialties</label><div class="opts" id="sp"></div>
-<button class="btn" type="submit">Add</button><div id="tmsg" role="status" style="min-height:24px;font-weight:500;color:var(--accent)"></div></form></section>
-<section><h2>New requests</h2><p class="lead">Urgent cases appear first. Please check this page every day and contact urgent clients the same day.</p>
-<p><button class="btn ghost sm" id="refresh" type="button">Refresh</button></p><div id="clinic"><p class="lead">Loading…</p></div></section>
+<button class="btn" type="submit">Add</button><div id="tmsg" role="status" style="min-height:24px;font-weight:500;color:var(--accent)"></div></form>
+<h2 style="margin-top:40px">Help someone back into their account</h2><p class="lead">For someone who forgot their password and has no email. Enter their email or phone number to make a one-time link.</p>
+<form id="rstForm"><label>Email or phone number<input name="contact" required></label><button class="btn" type="submit">Make a link</button><div id="rstOut" class="small" role="status"></div></form></div>
+</div>
 </main>
 <footer><p class="flinks"><a href="resources.html">Mental health awareness</a> · <a href="services.html">Services</a> · <a href="hospitals.html">For hospital patients</a></p>© 2026 MindCare, Kigali, Rwanda. Therapy is provided by licensed professionals. Your information is kept confidential and shared only with your consent.</footer></div>
 <script src="script.js"></script></body></html>
