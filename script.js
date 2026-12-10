@@ -182,7 +182,7 @@ if ($("acct")) (async () => {
 let THER = [];
 async function loadTher() {
   const r = await api("/api/clinical/therapists"); if (r.ok) THER = r.j;
-  if ($("ther")) $("ther").innerHTML = THER.length ? THER.map(t => '<div class="cl"><b>' + esc(t.name) + '</b> · ' + ROLE[t.role] + ' · ' + (t.gender === "f" ? "woman" : "man") + ' · ' + esc((t.languages || []).map(dd).join(", ")) + '<br><small>' + esc(t.email) + (t.active ? "" : " (inactive)") + '</small> <button class="btn ghost sm" data-tid="' + t.id + '" data-on="' + (t.active ? 0 : 1) + '">' + (t.active ? "Deactivate" : "Activate") + '</button></div>').join("") : '<p class="lead">No therapists yet. Add the first one below.</p>';
+  if ($("ther")) $("ther").innerHTML = THER.length ? THER.map(t => '<div class="cl"><b>' + esc(t.name) + '</b> · ' + ROLE[t.role] + ' · ' + (t.gender === "f" ? "woman" : "man") + ' · ' + esc((t.languages || []).map(dd).join(", ")) + '<br><small>' + esc(t.email) + (t.active ? "" : " (inactive)") + (t.has_account ? " · has an account" : " · no account yet") + '</small> <button class="btn ghost sm" data-tid="' + t.id + '" data-on="' + (t.active ? 0 : 1) + '">' + (t.active ? "Deactivate" : "Activate") + '</button></div>').join("") : '<p class="lead">No therapists yet. Add the first one below.</p>';
 }
 const DKEYS = PRICES.filter(p => !["full", "group"].includes(p[0]));
 const proofRow = x => {
@@ -349,6 +349,14 @@ if ($("tlist")) {
   loadList(); setInterval(() => { if (!document.hidden) loadList() }, 15000);
 }
 
+// ---------- staff sign-up ----------
+if ($("staffForm")) $("staffForm").addEventListener("submit", async e => {
+  e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); $("smsg").textContent = "Creating your account…";
+  const r = await api("/api/signup/staff", { method: "POST", body: JSON.stringify(d) });
+  if (r.ok) { try { localStorage.setItem("mc_token", r.j.token) } catch (x) {} $("smsg").textContent = "Account created. Taking you to your account…"; setTimeout(() => { location.href = "account.html" }, 900) }
+  else $("smsg").textContent = r.j.error || "Something went wrong. Please try again.";
+});
+
 // ---------- forgot and reset password ----------
 if ($("forgotForm")) $("forgotForm").addEventListener("submit", async e => {
   e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); $("fmsg").textContent = "Sending…";
@@ -402,6 +410,12 @@ if ($("ctabs")) {
     const r = await api("/api/clinical/reset-link", { method: "POST", body: JSON.stringify(d) });
     $("rstOut").innerHTML = r.ok ? 'One-time link for <b>' + esc(r.j.name) + '</b>. Send it privately. It works once, for one hour:<br><input readonly value="' + esc(r.j.link) + '" onclick="this.select()">' : esc(r.j.error || "Could not make a link.");
   });
+  $("findForm").addEventListener("submit", async e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); $("findOut").innerHTML = '<p class="small">Searching…</p>';
+    const r = await api("/api/clinical/users?q=" + encodeURIComponent(d.q));
+    $("findOut").innerHTML = r.ok ? (r.j.length ? r.j.map(u => '<div class="cl"><b>' + esc(u.display_name) + '</b> · ' + esc(u.contact) + '<br><small>' + esc(dd(u.category) || u.category) + '</small><div class="row2"><button class="btn sm" data-reset="' + esc(u.contact) + '" type="button">Make a reset link</button></div></div>').join("") : '<p class="lead">No account found.</p>') : '<p class="lead">Could not search.</p>';
+  });
+  $("findOut").addEventListener("click", e => { const b = e.target.closest("button[data-reset]"); if (!b) return; $("rstForm").elements.contact.value = b.dataset.reset; $("rstForm").requestSubmit(); $("rstForm").scrollIntoView({ behavior: "smooth" }) });
   (async () => { const r = await api("/api/me"); if (r.ok && $("clinMe")) $("clinMe").innerHTML = (r.j.asTherapist ? '<a class="btn sm" href="therapist.html">Open my therapist inbox</a>' : "") + '<a class="btn ghost sm" href="account.html">My account and calendar</a>' })();
   show("req");
 }
